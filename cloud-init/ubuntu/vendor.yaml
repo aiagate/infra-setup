@@ -1,0 +1,70 @@
+#cloud-config
+locale: en_US.UTF-8
+timezone: Asia/Tokyo
+keyboard:
+  layout: us
+ssh_pwauth: false
+package_update: true
+packages:
+  - curl
+  - wget
+  - git
+  - unzip
+  - jq
+  - build-essential
+  - ca-certificates
+  - openssh-server
+  - qemu-guest-agent
+runcmd:
+  - - bash
+    - -c
+    - |
+      set -euo pipefail
+      systemctl start qemu-guest-agent.service
+
+      DEVELOPMENT=false
+      EXTRA_PACKAGES=()
+      if [[ -f /etc/infra-setup/options ]]; then
+          source /etc/infra-setup/options
+      fi
+
+      if [[ "$DEVELOPMENT" == true ]]; then
+          if [[ "$(dpkg --print-architecture)" != amd64 ]]; then
+              echo "Development tools require an amd64 Ubuntu guest." >&2
+              exit 1
+          fi
+          EXTRA_PACKAGES+=(gh)
+      fi
+      if (( ${#EXTRA_PACKAGES[@]} > 0 )); then
+          DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=180 install -y -- "${EXTRA_PACKAGES[@]}"
+      fi
+      if [[ "$DEVELOPMENT" != true ]]; then
+          exit 0
+      fi
+
+      workdir="$(mktemp -d /run/infra-setup.XXXXXXXX)"
+      trap 'rm -rf -- "$workdir"' EXIT
+      cd "$workdir"
+
+      curl --fail --silent --show-error --location --retry 3 \
+          --output uv.tar.gz https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz
+      tar -xzf uv.tar.gz uv-x86_64-unknown-linux-gnu/{uv,uvx}
+      curl --fail --silent --show-error --location --retry 3 \
+          --output fnm.zip https://github.com/Schniz/fnm/releases/latest/download/fnm-linux.zip
+      unzip -q fnm.zip fnm
+      curl --fail --silent --show-error --location --retry 3 \
+          --output ghq.zip https://github.com/x-motemen/ghq/releases/latest/download/ghq_linux_amd64.zip
+      unzip -q ghq.zip ghq_linux_amd64/ghq
+
+      install -d -m 0755 /usr/local/bin
+      install -m 0755 uv-x86_64-unknown-linux-gnu/{uv,uvx} fnm ghq_linux_amd64/ghq /usr/local/bin/
+
+      if ! grep -Fxq '# infra-setup fnm' /etc/bash.bashrc; then
+          cat >> /etc/bash.bashrc <<'EOF'
+
+      # infra-setup fnm
+      if command -v fnm >/dev/null 2>&1; then
+          eval "$(fnm env --use-on-cd --shell bash)"
+      fi
+      EOF
+      fi
