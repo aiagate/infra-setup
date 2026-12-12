@@ -56,8 +56,13 @@ runcmd:
           --output ghq.zip https://github.com/x-motemen/ghq/releases/latest/download/ghq_linux_amd64.zip
       unzip -q ghq.zip ghq_linux_amd64/ghq
 
+      curl --fail --silent --show-error --location --retry 3 \
+          --output chezmoi.tar.gz https://github.com/twpayne/chezmoi/releases/download/v2.75.0/chezmoi_2.75.0_linux_amd64.tar.gz
+      echo 'b98d9f3b398399417924a8f999b36a3bad6f970d0758897f7299abf437e18f84  chezmoi.tar.gz' | sha256sum -c -
+      tar -xzf chezmoi.tar.gz chezmoi
+
       install -d -m 0755 /usr/local/bin
-      install -m 0755 uv-x86_64-unknown-linux-gnu/{uv,uvx} fnm ghq_linux_amd64/ghq /usr/local/bin/
+      install -m 0755 uv-x86_64-unknown-linux-gnu/{uv,uvx} fnm ghq_linux_amd64/ghq chezmoi /usr/local/bin/
 
       if ! grep -Fxq '# infra-setup fnm' /etc/bash.bashrc; then
           cat >> /etc/bash.bashrc <<'EOF'

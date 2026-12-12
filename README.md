@@ -52,7 +52,7 @@ providers/proxmox/create-vms.sh production/site.conf production/machines 101
 
 ## 初回起動を確認する
 
-Cloud-init が en_US.UTF-8、Asia/Tokyo、US キーボードを設定し、apt 更新と共通パッケージ・QEMU Guest Agent の導入を行います。開発用 VM には uv・fnm・ghq の初回導入時点の最新版と apt の gh を導入します。新しい対話 Bash セッションでは fnm が有効になり、ディレクトリ移動時の Node.js バージョン切り替えを利用できます。
+Cloud-init が en_US.UTF-8、Asia/Tokyo、US キーボードを設定し、apt 更新と共通パッケージ・QEMU Guest Agent の導入を行います。開発用 VM には uv・fnm・ghq の初回導入時点の最新版、apt の gh、SHA-256 を照合した chezmoi 2.75.0 を導入します。新しい対話 Bash セッションでは fnm が有効になり、ディレクトリ移動時の Node.js バージョン切り替えを利用できます。
 
 DHCP を使った場合は、DHCP リース一覧か Guest Agent 起動後の Proxmox 画面で IP を確認します。指定したユーザーと公開鍵に対応する秘密鍵でゲストに SSH 接続し、以下を実行します。
 
@@ -61,7 +61,9 @@ sudo cloud-init status --wait --long
 systemctl is-active qemu-guest-agent
 ```
 
-完了の目安は Cloud-init が `done`、Guest Agent が `active` です。開発用 VM では `uv --version`、`fnm --version`、`ghq --version`、`gh --version` も確認できます。失敗時はゲストの `/var/log/cloud-init-output.log` を参照してください。
+完了の目安は Cloud-init が `done`、Guest Agent が `active` です。開発用 VM では `uv --version`、`fnm --version`、`ghq --version`、`gh --version`、`chezmoi --version` も確認できます。失敗時はゲストの `/var/log/cloud-init-output.log` を参照してください。
+
+個人設定を配布する場合は、開発ユーザーとして Git の認証を済ませ、`chezmoi init <リポジトリURL>`、`chezmoi diff` の順に確認し、配布元の手順で適用します。秘密鍵やトークンは Cloud-init に含めません。
 
 ## 共通設定の変更と拡張
 
